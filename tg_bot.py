@@ -1,4 +1,4 @@
-from gc import callbacks
+from ipaddress import summarize_address_range
 
 import aiogram
 from aiogram import filters
@@ -7,12 +7,14 @@ from aiogram import F
 from aiogram import types
 from aiogram.types import InlineKeyboardMarkup, ReplyKeyboardMarkup
 
-token = "token"
+token = ""
 
 bot = aiogram.Bot(token=token)
 dp = aiogram.Dispatcher()
 
-summa = ""
+summ = 0
+count_person = 1
+
 
 @dp.message(filters.Command("start"))
 async def start(message: types.Message, command: filters.CommandObject):
@@ -24,6 +26,7 @@ async def start(message: types.Message, command: filters.CommandObject):
                         "/split - нажмите, чтобы посчитать\n"
                         "/format - инструкции к команде 'split'\n"
                         "/tips - нажмите, чтобы рассчитать с чаевыми\n")
+
 
 @dp.message(filters.Command("controls"))
 async def controls(message:types.Message):
@@ -38,6 +41,7 @@ async def controls(message:types.Message):
         reply_markup=types.InlineKeyboardMarkup(
             inline_keyboard=keyboard)
     )
+
 
 @dp.callback_query(F.data == "how_calc")
 async def handler_callback(callback):
@@ -67,6 +71,8 @@ async def handler_back(callback):
 @dp.message(filters.Command("split"))
 async def split(message: types.Message, command: filters.CommandObject):
 
+    global summ, count_person
+
     if command.args:
         args = str(command.args).split()
     else:
@@ -74,17 +80,19 @@ async def split(message: types.Message, command: filters.CommandObject):
                             "введите 2 или 3 целочисленных аргумента через пробел")
         return
 
+    summ = int(args[0])
+    count_person = int(args[1])
     if len(args) == 2:
-        summ = int(args[0])
-        count_person = int(args[1])
         res = (summ // count_person)
         surplus = summ % count_person
     elif len(args) == 3:
-        summ = int(args[0])
-        count_person = int(args[1])
         tips = int(args[2])
         res = (summ//count_person) + ((summ*(tips/100))//count_person)
         surplus = (summ % count_person) + ((summ*(tips/100)) % count_person)
+    else:
+        await message.reply("неправильный ввод, сори\n"
+                            "введите 2 или 3 целочисленных аргумента через пробел")
+        return
 
     await message.reply(f"на каждого: {res}\n"
                         f"остаток: {surplus}")
@@ -100,21 +108,32 @@ async def format(message: types.Message, command: filters.CommandObject):
                         "/split 1200 3 10 (10%)")
 
 
+@dp.message(filters.Command("tips"))
 async def tips(message: types.Message):
 
     keyboard = [
-        [types.KeyboardButton(text=f"")],
-        [types.KeyboardButton(text=f"")],
-        [types.KeyboardButton(text=f"")],
+        [types.KeyboardButton(text=f"10%")],
+        [types.KeyboardButton(text=f"20%")],
+        [types.KeyboardButton(text=f"0%")],
     ]
 
-    await message.reply(text=f"Учитывая {}% чаевых ({}),"
-                             f" на каждого: {};"
-                             f" остаток: {}",
+    await message.reply(text=f"Хотите оставить чаевые?",
                         reply_markup=ReplyKeyboardMarkup(
                             keyboard=keyboard,
                             resize_keyboard=True)
                         )
+
+
+@dp.message(F.text.endswith("%"))
+async def for_tips(message: types.Message):
+    tip = int(message.text[:-1:])
+    global summ, count_person
+    res = (summ // count_person) + ((summ * (tip / 100)) // count_person)
+    surplus = (summ % count_person) + ((summ * (tip / 100)) % count_person)
+    await message.reply(text=f"Учитывая {tip}% чаевых ({summ}),\n"
+                             f" на каждого: {res};\n"
+                             f" остаток: {surplus}",
+                        reply_markup = types.ReplyKeyboardRemove())
 
 
 # других хендлеров не будет
